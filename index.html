@@ -286,6 +286,9 @@ tr.top .pos{background:var(--accent);color:var(--on-accent)}
 .foot{display:flex;align-items:center;justify-content:center;gap:12px;padding:56px 0 48px;color:var(--muted);font-size:12px;text-align:left}
 .foot svg{width:34px;height:34px;flex:none}
 .foot b{display:block;color:var(--text);font-size:13px;font-weight:600}
+.foot span{display:block}
+.foot-admin{display:inline-block;margin-top:6px;padding:6px 0;color:var(--muted);font-size:12px;text-decoration:none;border-bottom:1px dotted rgba(154,154,161,.5);line-height:1.2}
+.foot-admin:hover{color:var(--text)}
 
 /* 버튼 */
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--line-2);background:var(--surface-2);padding:10px 16px;border-radius:12px;font-size:14px;cursor:pointer;line-height:1.2;text-decoration:none;min-height:44px}
@@ -447,9 +450,19 @@ var TEMPLATE = (function () {
   return { before: full.slice(0, s), after: full.slice(e) };
 })();
 
-var ADMIN = location.hash === '#admin';
-var JOIN = location.hash === '#join';   // 구성원용 프로필 등록 화면
-var MODE = location.hash;
+// 화면 모드: #admin(관리자) / #join(구성원 프로필 등록). #/admin, #admin/, #ADMIN, ?admin 도 인식
+function parseMode() {
+  var h = location.hash;
+  try { h = decodeURIComponent(h); } catch (e) { }
+  h = h.replace(/^#\/?/, '').replace(/\/+$/, '').trim().toLowerCase();
+  var q = location.search.replace(/^\?/, '').toLowerCase();
+  if (h === 'admin' || /(^|&)admin(=|&|$)/.test(q)) return 'admin';
+  if (h === 'join' || /(^|&)join(=|&|$)/.test(q)) return 'join';
+  return '';
+}
+var MODE = parseMode();
+var ADMIN = MODE === 'admin';
+var JOIN = MODE === 'join';   // 구성원용 프로필 등록 화면
 var JOIN_DRAFT_KEY = 'yj-archive-join';
 var DRAFT_KEY = 'draft:' + location.pathname;
 var GH_KEY = 'yj-archive-github';
@@ -963,7 +976,8 @@ function secMembers() {
 
 function footer() {
   return '<footer class="foot"><svg viewBox="0 0 428.11627 429.53339" aria-hidden="true"><use href="#emblem"/></svg><div><b>Since 1905 · ' + esc(data.settings.title) + '</b>' +
-    (data.updatedAt ? '<span>마지막 업데이트 ' + esc(fmtDT(data.updatedAt)) + '</span>' : '<span>Lift Together, 양정</span>') + '</div></footer>';
+    (data.updatedAt ? '<span>마지막 업데이트 ' + esc(fmtDT(data.updatedAt)) + '</span>' : '<span>Lift Together, 양정</span>') +
+    (!ADMIN && !JOIN ? '<a class="foot-admin" href="#admin">관리자</a>' : '') + '</div></footer>';
 }
 
 function adminBar() {
@@ -1029,7 +1043,7 @@ document.addEventListener('click', function (e) {
       break;
     case 'settings': openSettings(); break;
     case 'copy-join':
-      var url = location.href.split('#')[0] + '#join';
+      var url = location.href.split(/[?#]/)[0] + '#join';
       (navigator.clipboard && window.isSecureContext ? navigator.clipboard.writeText(url) : Promise.reject()).then(function () {
         toast('등록 링크를 복사했습니다. 단톡방에 붙여 넣어 주세요');
       }, function () { prompt('아래 링크를 복사해 구성원에게 보내 주세요', url); });
@@ -1038,7 +1052,7 @@ document.addEventListener('click', function (e) {
     case 'publish': publishGitHub(); break;
     case 'exit':
       if (dirty && !confirm('게시하지 않은 변경사항이 있습니다. 이 기기에는 편집본이 남아 있어 다음에 이어서 할 수 있습니다. 나갈까요?')) return;
-      dirty = false; history.replaceState(null, '', location.pathname + location.search); location.reload();
+      dirty = false; history.replaceState(null, '', location.pathname); location.reload();
       break;
   }
 });
@@ -1617,10 +1631,7 @@ function reviewProfile(p, done) {
 /* ---------- 시작 ---------- */
 render();
 if (ADMIN) initAdmin();
-window.addEventListener('hashchange', function () {
-  var special = function (h) { return h === '#admin' || h === '#join'; };
-  if (location.hash !== MODE && (special(location.hash) || special(MODE))) location.reload();
-});
+window.addEventListener('hashchange', function () { if (parseMode() !== MODE) location.reload(); });
 })();
 </script>
 </body>
